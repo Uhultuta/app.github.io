@@ -234,7 +234,7 @@ function junta(raw){
     const p=out[out.length-1];
     if(p){
       if(/^\d{2}\/\d{2}$/.test(l)){p.t+=" ("+l+")";continue}
-      const fim=p.t.trim(),novo=/^\*/.test(l)||/^\d{2}\/\d{2}/.test(l);
+      const fim=p.t.trim(),novo=/^\*/.test(l)||/^\d{2}\/\d{2}/.test(l)||/^(CHAVE|CART[AÃ]O|COMANDA|ULTRAPASSOU|PASSOU|LAVANDERIA|CHECK|OUT\b)/i.test(l);
       if((/,$/.test(fim)&&!novo)||(p.last>=115&&!/[*.!]$/.test(fim)&&!novo)||/^-\s+\S/.test(l)||(/\d{1,2}:\d{2},\s*\d{2}\/\d{2}\/\d{4}\]/.test(p.t)&&!/\*$/.test(fim))){p.t+=" "+l;p.last=l.length;continue}
     }
     out.push({t:l,last:l.length});
@@ -248,7 +248,7 @@ function nomeAntes(t,m){
   return /^[A-ZÀ-Ú][A-ZÀ-Ú .'-]{3,60}$/.test(a)?a:"";
 }
 function classe(l){
-  const t0=l.replace(/\*+/g," ").replace(/\s+/g," ").trim();
+  const t0=l.replace(/\*+/g," ").replace(/(\d{2})\/0(\d{2})(?!\d)/g,"$1/$2").replace(/\s+/g," ").trim();
   const dm=t0.match(/^(\d{2}\/\d{2}(?!\d)(?:\/\d{2,4})?)\s*-?\s*/);
   const t=dm?t0.slice(dm[0].length):t0;
   const e={texto:t0,data:dm?dm[1]:((t.match(DT)||[])[1]||""),tipo:"nota"};
@@ -258,17 +258,22 @@ function classe(l){
     e.tipo="limite";e.item=/[ÁA]GUA/i.test(t)?"Água":/FRI[GB]OBAR|FRIBOGAR/i.test(t)?"Frigobar":"Consumo";
     if(/VERIFICAR|PARECE|ERRAD|EXCEDEU REALMENTE/i.test(t))e.verificar=true;
   }
-  else if(/PERDEU|CHAVE EXTRA|CART[AÃ]O EXTRA|CHAVE DO QUARTO/i.test(t))e.tipo="perda";
+  else if(/PERDEU|CHAVE EXTRA|CART[AÃ]O EXTRA|CHAVE DO QUARTO/i.test(t)&&!/(CHECK|CHEC|CEHDK)[\s-]*OUT|CHECKOUT/i.test(t))e.tipo="perda";
   else if(/N[AÃ]O FEZ CHECK/i.test(t)){e.tipo="naoentrou";m=t.match(/CONSTA NO MAPA/i);if(m)e.pessoa=nomeAntes(t,m)}
-  else if((m=t.match(/(CHECK|CHEC|CEHDK)[\s-]*OUT|CHECKOUT|\bOUT\s*-\s*\d/i))){
+  else if((m=t.match(/(CHECK|CHEC|CEHDK)[\s-]*OUT|CHECKOUT|\bOUT\s*(?:-\s*)?\d/i))){
     e.tipo="saida";e.pessoa=nomeAntes(t,m);
     if(!e.pessoa){const a=t.slice(m.index+m[0].length).match(/(?:SENHOR|SR\.?|SRA\.?)\s+([A-ZÀ-Ú][A-ZÀ-Ú ]+)$/);if(a)e.pessoa=a[1].trim()}
+  }
+  else if((m=t.match(/^([A-ZÀ-Ú][A-ZÀ-Ú .'-]{5,60}?)\s+(\d{2}\/\d{2}(?:\/\d{4})?)\s+(?:[AÀ]S\s+)?\d{1,2}\s*(?:H|HS|h|hs)\b/))){
+    e.tipo="saida";e.pessoa=m[1].replace(/^(PAX|SR\.?|SRA\.?|SENHOR)\s+/,"").trim();e.data=m[2];
   }
   else if(/TROC(OU|A) DE|MUDADO PARA|MUDOU PARA|FOI PARA O UH|NOVA RESERVA|ALTERA[CÇ][AÃ]O DE|ALTERAR DE|ENTROU\s+(SR|SENHOR)|ANTIGO UH|EST[AÁ] NO \d{3}/i.test(t))e.tipo="troca";
   else if((m=t.match(/A\s*CHEGAR|CHECK[\s-]*IN|CHAGARA/i))){e.tipo="chegada";e.pessoa=nomeAntes(t,m)}
   else if(/NEGOU|N[AÃ]O RECONHE/i.test(t))e.tipo="negou";
   else if(/COMANDA/i.test(t))e.tipo="comanda";
   else if(/LAVANDERIA/i.test(t))e.tipo="lavanderia";
+  const ch=t.match(/\b(?:CHEGOU|CEGOU|CEHGOU|ENTROU)\s+(?:NO\s+)?(?:DIA\s+)?(\d{1,2})(?!\d|:)(?:\/(\d{1,2}))?/i);
+  if(ch){e.chegouDia=+ch[1];if(ch[2])e.chegouMes=+ch[2]}
   return e;
 }
 function dataEv(e,r){
@@ -282,12 +287,19 @@ const CFG={n:2,auto:false};
 function capac(r){return CFG.auto&&r.pax>0?r.pax:CFG.n}
 /* quem esteve na UH e quando */
 function ocupantes(r){
-  const o=r.hosp.map(h=>({nome:h.nome,ini:r.ci,fim:r.co,iniEx:false,fimEx:false,nota:"Hóspede da reserva",est:false}));
+  const ns=/no-?show/i.test(r.status||"");
+  const o=r.hosp.map(h=>({nome:h.nome,ini:r.ci,fim:r.co,iniEx:false,fimEx:false,nota:ns?"No-show (não compareceu)":"Hóspede da reserva",est:false,ausente:ns}));
   r.ev.forEach(e=>{
     if(!e.pessoa)return;
     const p=o.find(x=>igual(x.nome,e.pessoa));
     if(e.tipo==="chegada"){if(p){if(e.d){p.ini=e.d;p.iniEx=true}p.nota="Chegou em "+fd(e.d)}else o.push({nome:e.pessoa,ini:e.d||r.ci,fim:r.co,iniEx:!!e.d,fimEx:false,nota:"Citado na chegada",est:true})}
     if(e.tipo==="saida"){if(p){if(e.d){p.fim=e.d;p.fimEx=true}p.nota="Saiu em "+fd(e.d)}else o.push({nome:e.pessoa,ini:r.ci,fim:e.d||r.co,iniEx:false,fimEx:!!e.d,nota:"Citado no check-out",est:true})}
+    if(e.chegouDia){
+      const q=o.find(x=>igual(x.nome,e.pessoa));
+      const mes=e.chegouMes?e.chegouMes-1:(e.d?e.d.getMonth():(r.ci?r.ci.getMonth():0));
+      const dt=new Date(r.ci?r.ci.getFullYear():2026,mes,e.chegouDia);
+      if(q&&q.ini&&q.fim&&+dt>+q.ini&&+dt<+q.fim){q.ini=dt;q.iniEx=true;q.est=true;q.nota+=" · chegou em "+fd(dt)+" (segundo o hóspede)"}
+    }
     if(e.tipo==="naoentrou"){if(p){p.nota="Não fez check-in";p.ausente=true}else o.push({nome:e.pessoa,ini:null,fim:null,nota:"Não fez check-in",ausente:true,est:true})}
   });
   ajusta(o,capac(r));
@@ -371,11 +383,13 @@ function gruposHTML(r){
   return g.length?g.map(x=>`<div class="pair">${x.pessoas.map(esc).join(" + ")}<br><span class="meta">${fd(x.s)} → ${fd(x.f)} · ${x.pessoas.length>1?"juntos":"sozinho"}${x.excede?" · acima da capacidade ("+capac(r)+"), confira as datas":""}</span></div>`).join(""):'<div class="meta">Sem hóspedes com período definido.</div>';
 }
 function resCard(v){
-  const r=v.r,exc=r.ev.filter(e=>e.tipo==="limite").length,ab=!busca&&!filtro.size&&DATA.length>6?"":"open";
+  const r=v.r,exc=r.ev.filter(e=>e.tipo==="limite").length,
+  faltam=r.pax>0&&r.hosp.length>0&&!/no-?show/i.test(r.status||"")&&r.ocup.filter(x=>!x.ausente).length<r.pax,
+  semNome=r.ev.filter(e=>(e.tipo==="saida"||e.tipo==="chegada")&&!e.pessoa).length,ab=!busca&&!filtro.size&&DATA.length>6?"":"open";
   const lim=r.ev.filter(e=>e.tipo==="limite").reduce((a,e)=>a+(e.valor||0),0);
   return `<details class="res" ${ab}>
   <summary><span class="uh">${uhl(r)}</span><span class="meta">Reserva ${r.num} · ${fd(r.ci)} a ${fd(r.co)}/${r.co?r.co.getFullYear():""} · ${esc(r.cat)}</span>
-  <span class="pill ${r.hosp.length!==r.pax?"w":""}" title="Adultos + crianças na reserva: ${r.pax}">${r.hosp.length} de ${r.pax} hóspede(s) cadastrado(s)</span>${r.status?`<span class="pill ${/no-show/i.test(r.status)?"e":"b"}">${esc(r.status)}</span>`:""}${exc?`<span class="pill e">${exc} excesso(s) · ${brl(lim)}</span>`:""}<span class="pill b">${r.ev.length} ocorrência(s)</span></summary>
+  <span class="pill ${r.hosp.length!==r.pax?"w":""}" title="Adultos + crianças na reserva: ${r.pax}">${r.hosp.length} de ${r.pax} hóspede(s) cadastrado(s)</span>${r.status?`<span class="pill ${/no-show/i.test(r.status)?"e":"b"}">${esc(r.status)}</span>`:""}${exc?`<span class="pill e">${exc} excesso(s) · ${brl(lim)}</span>`:""}${faltam?`<span class="pill w" title="A reserva é para ${r.pax} pessoa(s), mas só identifiquei menos que isso. Confira as observações.">confira: hóspedes identificados &lt; ${r.pax}</span>`:""}${semNome?`<span class="pill w" title="Há entrada/saída nas observações sem nome reconhecido; pode haver outro hóspede.">${semNome} entrada/saída sem nome</span>`:""}<span class="pill b">${r.ev.length} ocorrência(s)</span></summary>
   <div class="body">
    <h3>Quem esteve na UH</h3>${gantt(r)}
    ${r.ocup.length?"":'<div class="meta">Nenhum hóspede cadastrado nesta reserva na listagem.</div>'}<div class="tw" ${r.ocup.length?"":"hidden"}><table><tr><th>Pessoa</th><th>E-mail</th><th>CPF</th><th>Período</th><th>Situação</th></tr>
