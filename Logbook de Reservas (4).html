@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Logbook de Reservas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<style>
+:root{--bg:#f4f5f2;--sf:#fff;--tx:#1d2420;--mu:#68716b;--bd:#dfe3dd;--ac:#1f6f5c;--acs:#dcefe9;--wa:#b4570a;--was:#fcebd6;--er:#b3261e;--ers:#fbe3e0;--bl:#2a5db0;--bls:#e1eafa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#141916;--sf:#1d2420;--tx:#e8ece9;--mu:#98a39c;--bd:#2f3832;--ac:#5fc3a8;--acs:#173a31;--wa:#f0a45d;--was:#3b2a15;--er:#f2918b;--ers:#40201d;--bl:#8fb4f0;--bls:#1b2a45}}
+:root[data-theme="dark"]{--bg:#141916;--sf:#1d2420;--tx:#e8ece9;--mu:#98a39c;--bd:#2f3832;--ac:#5fc3a8;--acs:#173a31;--wa:#f0a45d;--was:#3b2a15;--er:#f2918b;--ers:#40201d;--bl:#8fb4f0;--bls:#1b2a45}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:20px 16px 60px}
+h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 4px}
+.sub{color:var(--mu);margin:0 0 20px}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:18px}
+.drop{display:block;border:2px dashed var(--bd);border-radius:10px;padding:34px 16px;text-align:center;cursor:pointer}
+.drop:hover,.drop.on,.drop:focus-within{border-color:var(--ac);background:var(--acs)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop b{font-size:1.05rem}.drop small{display:block;color:var(--mu);margin-top:4px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:14px;color:var(--mu);font-size:.88rem}
+.steps div{padding:10px 12px;border-left:3px solid var(--bd)}
+.steps b{color:var(--tx);display:block}
+.bar{height:6px;background:var(--bd);border-radius:4px;overflow:hidden;margin-top:12px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+.msg{margin-top:10px;color:var(--mu);font-size:.9rem}
+.msg.err{color:var(--er)}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.btn:focus-visible,.chip:focus-visible,.tab:focus-visible,input:focus-visible{outline:3px solid var(--bl);outline-offset:2px}
+#app{display:none;margin-top:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.stat b{font-size:1.5rem;display:block;line-height:1.2}.stat span{color:var(--mu);font-size:.82rem}
+.tools{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools input{flex:1 1 220px;padding:9px 12px;border:1px solid var(--bd);border-radius:8px;background:var(--sf);color:var(--tx);font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.chip{border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:99px;padding:4px 12px;font-size:.82rem}
+.chip[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:#fff}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin-bottom:14px;overflow-x:auto}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:9px 14px;color:var(--mu);font-weight:600;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ac);border-color:var(--ac)}
+.res{background:var(--sf);border:1px solid var(--bd);border-radius:10px;margin-bottom:10px}
+.res>summary{list-style:none;padding:12px 14px;cursor:pointer;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.res>summary::-webkit-details-marker{display:none}
+.res>summary::before{content:"▸";color:var(--mu);transition:transform .15s}
+.res[open]>summary::before{transform:rotate(90deg)}
+.uh{font-weight:700;font-size:1.05rem}
+.meta{color:var(--mu);font-size:.85rem}
+.pill{border-radius:99px;padding:2px 9px;font-size:.76rem;font-weight:600;background:var(--acs);color:var(--ac)}
+.pill.w{background:var(--was);color:var(--wa)}.pill.e{background:var(--ers);color:var(--er)}.pill.b{background:var(--bls);color:var(--bl)}
+.body{padding:0 14px 14px}
+.body h3{font-size:.95rem;margin:16px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+th{text-align:left;color:var(--mu);font-weight:600;padding:6px;border-bottom:1px solid var(--bd)}
+td{padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}
+.tw{overflow-x:auto}
+.ev{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--bd);font-size:.88rem}
+.ev .d{flex:0 0 52px;color:var(--mu);font-variant-numeric:tabular-nums}
+.ev .t{flex:1}
+.gantt{position:relative;margin:6px 0 4px}
+.grow{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;margin-bottom:4px;font-size:.8rem}
+.grow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.track{position:relative;height:16px;background:var(--bg);border-radius:4px}
+.seg{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--ac)}
+.seg.x{background:var(--wa)}
+.ax{display:flex;justify-content:space-between;color:var(--mu);font-size:.74rem;margin-left:138px}
+.rules summary{cursor:pointer;color:var(--mu);font-size:.85rem}
+.rules p{font-size:.82rem;color:var(--mu);margin:4px 0}
+.empty{text-align:center;color:var(--mu);padding:30px}
+.note{background:var(--was);color:var(--wa);border-radius:8px;padding:9px 12px;font-size:.84rem;margin-bottom:12px}
+.cfg{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;margin-top:14px;font-size:.9rem}.cfg input[type=number]{width:62px;padding:5px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx);font:inherit}
+.pair{padding:8px 0;border-bottom:1px solid var(--bd);font-size:.88rem}
+@media print{.tools,.chips,.tabs,#upl,.noprint{display:none!important}.res{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Logbook de reservas</h1>
+  <p class="sub">Envie a listagem detalhada em PDF e receba tudo o que aconteceu em cada reserva, organizado.</p>
+
+  <div class="card" id="upl">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="application/pdf">
+      <b>Arraste o PDF aqui ou clique para escolher</b>
+      <small>O arquivo é lido no seu navegador e não é enviado a nenhum servidor.</small>
+    </label>
+    <div class="cfg">
+      <label>Hóspedes simultâneos por UH <input id="cap" type="number" min="1" max="8" value="2"></label>
+      <label><input type="checkbox" id="auto"> usar o nº de pax de cada reserva</label>
+    </div>
+    <div class="bar" id="bar"><i id="barI"></i></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="steps">
+      <div><b>1. Envie o PDF</b>Listagem detalhada do sistema de reservas.</div>
+      <div><b>2. Veja o resumo</b>Totais, excessos de consumo e ocorrências.</div>
+      <div><b>3. Filtre e copie</b>Busque por nome, UH ou tipo de ocorrência.</div>
+    </div>
+  </div>
+
+  <div id="app">
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Buscar por nome, UH, reserva ou texto…" aria-label="Buscar">
+      <button class="btn ghost" id="cpy">Copiar logbook</button>
+      <button class="btn ghost" id="csv">Copiar CSV de pessoas</button>
+      <button class="btn ghost" id="prt">Imprimir</button>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Filtrar ocorrências"></div>
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" role="tab" data-t="res" aria-selected="true">Por reserva</button>
+      <button class="tab" role="tab" data-t="tl" aria-selected="false">Linha do tempo</button>
+      <button class="tab" role="tab" data-t="pe" aria-selected="false">Pessoas e convivência</button>
+    </div>
+    <div id="view"></div>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const TIPOS={limite:["Excesso de consumo","e"],perda:["Perda / cobrança","w"],chegada:["Chegada prevista","b"],saida:["Check-out","b"],naoentrou:["Não fez check-in","w"],troca:["Troca de UH / hóspede","b"],comanda:["Comanda","w"],lavanderia:["Lavanderia","w"],negou:["Negou consumo","w"],nota:["Outras notas",""]};
+let DATA=[],filtro=new Set(),aba="res",busca="";
+
+/* ---------- upload ---------- */
+const drop=$("#drop");
+["dragover","dragenter"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("on")}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("on")}));
+drop.addEventListener("drop",e=>e.dataTransfer.files[0]&&run(e.dataTransfer.files[0]));
+$("#file").addEventListener("change",e=>e.target.files[0]&&run(e.target.files[0]));
+function msg(t,err){const m=$("#msg");m.textContent=t;m.className="msg"+(err?" err":"")}
+
+async function run(f){
+  if(f.type!=="application/pdf"&&!/\.pdf$/i.test(f.name)){msg("Esse arquivo não é um PDF. Escolha a listagem detalhada em PDF.",1);return}
+  $("#bar").style.display="block";msg("Lendo "+f.name+"…");
+  try{
+    const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;
+    let lines=[];
+    for(let i=1;i<=pdf.numPages;i++){
+      const tc=await(await pdf.getPage(i)).getTextContent();
+      lines=lines.concat(pageLines(tc.items));
+      $("#barI").style.width=(i/pdf.numPages*100)+"%";
+    }
+    DATA=parse(lines);
+    if(!DATA.length){msg("Não encontrei reservas neste PDF. Confirme se é a listagem detalhada (com número, check-in e check-out).",1);return}
+    const ng=DATA.reduce((a,r)=>a+r.hosp.length,0);
+    msg("Pronto: "+DATA.length+" reservas e "+ng+" hóspedes lidos de "+pdf.numPages+" páginas.");
+    $("#app").style.display="block";filtro.clear();busca="";$("#q").value="";
+    drawStats();drawChips();draw();
+    $("#app").scrollIntoView({behavior:"smooth"});
+  }catch(e){console.error(e);msg("Não foi possível ler o PDF: "+e.message,1)}
+}
+
+/* agrupa itens de texto em linhas visuais (mesmo y) */
+function pageLines(items){
+  const it=items.filter(i=>i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:i.transform[5]}));
+  it.sort((a,b)=>b.y-a.y||a.x-b.x);
+  const out=[];let cur=null;
+  for(const i of it){
+    if(cur&&Math.abs(cur.y-i.y)<3){cur.p.push(i)}
+    else{cur={y:i.y,p:[i]};out.push(cur)}
+  }
+  return out.map(l=>l.p.sort((a,b)=>a.x-b.x).map(p=>p.s.trim()).join(" ").replace(/\s+/g," ").trim());
+}
+
+/* ---------- parser ---------- */
+const RUIDO=/deepseek|logbook\.pdf|Logbook PDF|Due to limited capacity|Vou criar|Vou evoluir|^https?:\/\/|^\d+\s*\/\s*\d+$|[{}]|<\/?[a-z]|=>|\bconst\b|\bfunction\b|erbonsoftware|Check-in Check-out|Hóspede Email|Categor[ií]a|Empresa Ag[eê]ncia|Criado em|Tarifa Adiant|CPF Passaporte|^Observações$|Up\/Downgrad|^e$|^Nº\b|^Adult\.|HOTEL$|^(Adiantamentos|Moeda|Resumo|Adultos|Crian[cç]as|Nº Reservas|Total Previsto)\b/i;
+const REGRA=/^(DEBITAR|OBS\s*\d*\s*:|OBS:|ͻ|•|SGL\b|DBL\b|COMISSIONADA|DADOS PARA|FORESEA|CNPJ|E-MAIL|UNDERWEAR|ROUPA DE BAIXO|ENTRE CAMISETAS|APROVA[CÇ][AÃ]O DO COORD|FECHADO E REABERTO)/i;
+const HEAD=/^(\d{5})\s+(\d{2}\/\d{2}\/\d{4})\s+(\d{2}\/\d{2}\/\d{4})\s+(.*)$/;
+const STATUS=/^\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}:\d{2}\s+.*?\s([\d.]+,\d{2})\s+(\S+)$/;
+const CATS="TRIPLO|DUPLO|SINGLE|SOLTEIRO|CASAL|QU[AÁ]DRUPLO|SGL|DBL";
+function pd(s){const m=s&&s.match(/(\d{2})\/(\d{2})\/(\d{4})/);return m?new Date(+m[3],+m[2]-1,+m[1]):null}
+function fd(d){return d?String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0"):"?"}
+function brl(n){return "R$ "+n.toLocaleString("pt-BR",{minimumFractionDigits:2})}
+function num(s){return parseFloat(String(s).replace(/\./g,"").replace(",","."))||0}
+function uhl(r){return r.uh?"UH "+r.uh:"Sem UH"}
+
+function parse(lines){
+  const res=[],by={};let r=null,aberto=false;
+  for(const raw of lines){
+    let l=raw.trim();if(!l)continue;
+    if(/erbonsoftware|Processado por computador|^Resumo$/i.test(l)){aberto=false;continue}
+    if(/Listagem Detalhada/i.test(l)){aberto=true;continue}
+    const h=l.match(HEAD);
+    if(h){
+      const rest=h[4];
+      if(by[h[1]]){r=by[h[1]]}
+      else{
+        const um=[...rest.matchAll(new RegExp("(?:"+CATS+")\\s+(\\d{3,4})\\b","gi"))].pop();
+        const cats=[...rest.matchAll(new RegExp("\\b("+CATS+")\\b","gi"))].map(m=>m[1].toUpperCase());
+        const pm=rest.match(/\s(\d)\s(\d)\s(\d)\s/);
+        r={num:h[1],ci:pd(h[2]),co:pd(h[3]),emp:rest.split(/\s\d\s\d\s\d\s/)[0].trim(),uh:um?um[1]:"",
+           cat:cats.length>1&&cats[0]!==cats[1]?cats[0]+" → "+cats[1]:(cats[0]||""),pax:pm?(+pm[1])+(+pm[2]):0,
+           status:"",total:0,hosp:[],raw:[],regras:[],pend:null};
+        by[h[1]]=r;res.push(r);
+      }
+      aberto=true;continue;
+    }
+    if(!r||!aberto||RUIDO.test(l))continue;
+    const nm=l.match(/^(\d{5})(?!\d)\s*(.*)$/);
+    if(nm&&by[nm[1]]){r=by[nm[1]];l=nm[2].trim();if(!l)continue}
+    const st=l.match(STATUS);
+    if(st){r.total=num(st[1]);r.status=st[2];continue}
+    const t=l.replace(/^[*\s"]+/,"");
+    if(REGRA.test(t)){r.regras.push(l);continue}
+    if(/^[*\-"_=\s.]+$/.test(l))continue;
+    /* hóspede */
+    let g=null;
+    const em=l.match(/\S+@\S*/);
+    if(em){const i=l.indexOf(em[0]);g={nome:l.slice(0,i).trim(),email:em[0],cpf:(l.slice(i+em[0].length).match(/(\d{11})\s*$/)||[])[1]||""}}
+    else{const m=l.match(/^(.+?)\s+BR(?:\s+(\d{11}))?$/);if(m)g={nome:m[1].trim(),email:"",cpf:m[2]||""}}
+    if(g&&/^[A-Za-zÀ-ú .'-]{4,}$/.test(g.nome)){r.hosp.push(g);r.pend=g;continue}
+    const bc=l.match(/^BR\s+(\d{11})$/);
+    if(bc&&r.pend){r.pend.cpf=bc[1];continue}
+    if(r.pend&&r.pend.email&&!/\.[A-Za-z]{2,}$/.test(r.pend.email)&&/^[A-Za-z0-9._%+-]{1,15}$/.test(l)){r.pend.email+=l.toLowerCase();continue}
+    r.pend=null;r.raw.push(l);
+  }
+  res.forEach(r=>{
+    r.hosp.forEach(h=>h.email=h.email.toLowerCase());
+    r.ev=junta(r.raw).map(x=>classe(x));
+    r.ev.forEach(e=>e.d=dataEv(e,r));
+    r.ocup=ocupantes(r);
+  });
+  return res;
+}
+/* une linhas quebradas de uma mesma anotação */
+function junta(raw){
+  const out=[];
+  for(const l of raw){
+    const p=out[out.length-1];
+    if(p){
+      if(/^\d{2}\/\d{2}$/.test(l)){p.t+=" ("+l+")";continue}
+      const fim=p.t.trim(),novo=/^\*/.test(l)||/^\d{2}\/\d{2}/.test(l);
+      if((/,$/.test(fim)&&!novo)||(p.last>=115&&!/[*.!]$/.test(fim)&&!novo)||/^-\s+\S/.test(l)||(/\d{1,2}:\d{2},\s*\d{2}\/\d{2}\/\d{4}\]/.test(p.t)&&!/\*$/.test(fim))){p.t+=" "+l;p.last=l.length;continue}
+    }
+    out.push({t:l,last:l.length});
+  }
+  return out.map(x=>x.t);
+}
+const DT=/(\d{2}\/\d{2}(?!\d)(?:\/\d{4})?)/;
+function nomeAntes(t,m){
+  let a=t.slice(0,m.index).replace(/^[\s*"-]+/,"").replace(/\s*(FEZ|EFETUOU|EFETUO|REALIZOU( O)?|EFETUADO)\s*$/i,"").replace(/[-–:,.\s]+$/,"");
+  a=a.replace(/^(PAX|SR\.?|SRA\.?|SENHOR)\s*:?\s+/i,"").replace(/\s+INFORMA\b.*$/i,"").trim();
+  return /^[A-ZÀ-Ú][A-ZÀ-Ú .'-]{3,60}$/.test(a)?a:"";
+}
+function classe(l){
+  const t0=l.replace(/\*+/g," ").replace(/\s+/g," ").trim();
+  const dm=t0.match(/^(\d{2}\/\d{2}(?!\d)(?:\/\d{2,4})?)\s*-?\s*/);
+  const t=dm?t0.slice(dm[0].length):t0;
+  const e={texto:t0,data:dm?dm[1]:((t.match(DT)||[])[1]||""),tipo:"nota"};
+  const v=t.match(/R\$\s*([\d.,]+)/);if(v)e.valor=num(v[1]);
+  let m;
+  if(/ULTRAPASSOU|PASSOU DO LIMITE|PASSOU\s+R\$/i.test(t)){
+    e.tipo="limite";e.item=/[ÁA]GUA/i.test(t)?"Água":/FRI[GB]OBAR|FRIBOGAR/i.test(t)?"Frigobar":"Consumo";
+    if(/VERIFICAR|PARECE|ERRAD|EXCEDEU REALMENTE/i.test(t))e.verificar=true;
+  }
+  else if(/PERDEU|CHAVE EXTRA|CART[AÃ]O EXTRA|CHAVE DO QUARTO/i.test(t))e.tipo="perda";
+  else if(/N[AÃ]O FEZ CHECK/i.test(t)){e.tipo="naoentrou";m=t.match(/CONSTA NO MAPA/i);if(m)e.pessoa=nomeAntes(t,m)}
+  else if((m=t.match(/(CHECK|CHEC|CEHDK)[\s-]*OUT|CHECKOUT|\bOUT\s*-\s*\d/i))){
+    e.tipo="saida";e.pessoa=nomeAntes(t,m);
+    if(!e.pessoa){const a=t.slice(m.index+m[0].length).match(/(?:SENHOR|SR\.?|SRA\.?)\s+([A-ZÀ-Ú][A-ZÀ-Ú ]+)$/);if(a)e.pessoa=a[1].trim()}
+  }
+  else if(/TROC(OU|A) DE|MUDADO PARA|MUDOU PARA|FOI PARA O UH|NOVA RESERVA|ALTERA[CÇ][AÃ]O DE|ALTERAR DE|ENTROU\s+(SR|SENHOR)|ANTIGO UH|EST[AÁ] NO \d{3}/i.test(t))e.tipo="troca";
+  else if((m=t.match(/A\s*CHEGAR|CHECK[\s-]*IN|CHAGARA/i))){e.tipo="chegada";e.pessoa=nomeAntes(t,m)}
+  else if(/NEGOU|N[AÃ]O RECONHE/i.test(t))e.tipo="negou";
+  else if(/COMANDA/i.test(t))e.tipo="comanda";
+  else if(/LAVANDERIA/i.test(t))e.tipo="lavanderia";
+  return e;
+}
+function dataEv(e,r){
+  const m=(e.data||"").match(/(\d{2})\/(\d{2})(?!\d)(?:\/(\d{4}))?/);if(!m)return null;
+  return new Date(m[3]?+m[3]:(r.ci?r.ci.getFullYear():2026),+m[2]-1,+m[1]);
+}
+function toks(s){return s.toUpperCase().replace(/[^A-ZÀ-Ú ]/g," ").split(/\s+/).filter(w=>w.length>2&&!/^(SENHOR|PAX|DOS|DAS)$/.test(w))}
+function igual(a,b){const A=toks(a),B=toks(b);if(!A.length||!B.length)return false;const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.every(w=>l.includes(w))}
+/* capacidade: quantos hóspedes podem ficar juntos na UH */
+const CFG={n:2,auto:false};
+function capac(r){return CFG.auto&&r.pax>0?r.pax:CFG.n}
+/* quem esteve na UH e quando */
+function ocupantes(r){
+  const o=r.hosp.map(h=>({nome:h.nome,ini:r.ci,fim:r.co,iniEx:false,fimEx:false,nota:"Hóspede da reserva",est:false}));
+  r.ev.forEach(e=>{
+    if(!e.pessoa)return;
+    const p=o.find(x=>igual(x.nome,e.pessoa));
+    if(e.tipo==="chegada"){if(p){if(e.d){p.ini=e.d;p.iniEx=true}p.nota="Chegou em "+fd(e.d)}else o.push({nome:e.pessoa,ini:e.d||r.ci,fim:r.co,iniEx:!!e.d,fimEx:false,nota:"Citado na chegada",est:true})}
+    if(e.tipo==="saida"){if(p){if(e.d){p.fim=e.d;p.fimEx=true}p.nota="Saiu em "+fd(e.d)}else o.push({nome:e.pessoa,ini:r.ci,fim:e.d||r.co,iniEx:false,fimEx:!!e.d,nota:"Citado no check-out",est:true})}
+    if(e.tipo==="naoentrou"){if(p){p.nota="Não fez check-in";p.ausente=true}else o.push({nome:e.pessoa,ini:null,fim:null,nota:"Não fez check-in",ausente:true,est:true})}
+  });
+  ajusta(o,capac(r));
+  return o;
+}
+/* Se há mais gente que a capacidade, quem não tem data de entrada assume a vaga de quem saiu */
+function ajusta(o,cap){
+  for(let k=0;k<40;k++){
+    const a=o.filter(x=>x.ini&&x.fim&&!x.ausente);
+    const bs=[...new Set(a.flatMap(x=>[+x.ini,+x.fim]))].sort((x,y)=>x-y);
+    let mexeu=false;
+    for(let i=0;i<bs.length-1&&!mexeu;i++){
+      const pres=a.filter(x=>+x.ini<=bs[i]&&+x.fim>=bs[i+1]);
+      if(pres.length<=cap)continue;
+      const saiu=pres.filter(x=>x.fimEx).sort((x,y)=>x.fim-y.fim);
+      const cand=pres.find(x=>!x.iniEx&&!x.fimEx&&saiu.some(s=>+s.fim>+x.ini&&+s.fim<+x.fim));
+      if(!cand)continue;
+      const s=saiu.find(s=>+s.fim>+cand.ini&&+s.fim<+cand.fim);
+      cand.ini=s.fim;cand.iniEx=true;cand.est=true;cand.nota="Assumiu a vaga de "+s.nome.split(" ")[0]+" em "+fd(s.fim);
+      mexeu=true;
+    }
+    if(!mexeu)break;
+  }
+}
+/* períodos em que o mesmo grupo esteve junto */
+function grupos(r){
+  const a=r.ocup.filter(x=>x.ini&&x.fim&&!x.ausente);
+  const bs=[...new Set(a.flatMap(x=>[+x.ini,+x.fim]))].sort((x,y)=>x-y),segs=[];
+  for(let i=0;i<bs.length-1;i++){
+    const pres=a.filter(x=>+x.ini<=bs[i]&&+x.fim>=bs[i+1]).map(x=>x.nome);
+    if(!pres.length)continue;
+    const k=pres.join("|"),p=segs[segs.length-1];
+    if(p&&p.k===k&&+p.f===bs[i])p.f=new Date(bs[i+1]);
+    else segs.push({k,s:new Date(bs[i]),f:new Date(bs[i+1]),pessoas:pres,excede:pres.length>capac(r)});
+  }
+  return segs;
+}
+
+/* ---------- filtro ---------- */
+function visiveis(){
+  const q=busca.toLowerCase();
+  return DATA.map(r=>{
+    const evs=r.ev.filter(e=>!filtro.size||filtro.has(e.tipo));
+    const hay=(r.num+" "+r.uh+" "+r.hosp.map(h=>h.nome+h.email).join(" ")+" "+r.ev.map(e=>e.texto).join(" ")).toLowerCase();
+    if(q&&!hay.includes(q))return null;
+    if(filtro.size&&!evs.length)return null;
+    return {r,evs};
+  }).filter(Boolean);
+}
+
+/* ---------- desenho ---------- */
+function drawStats(){
+  const exc=DATA.flatMap(r=>r.ev).filter(e=>e.tipo==="limite");
+  const tot=exc.reduce((a,e)=>a+(e.valor||0),0);
+  const pes=DATA.reduce((a,r)=>a+r.hosp.length,0);
+  const perdas=DATA.flatMap(r=>r.ev).filter(e=>e.tipo==="perda").reduce((a,e)=>a+(e.valor||0),0);
+  $("#stats").innerHTML=[[DATA.length,"reservas"],[pes,"hóspedes"],[exc.length,"excessos de consumo"],[brl(tot),"total excedido"],[brl(perdas),"a cobrar por perdas"]]
+    .map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join("");
+}
+function drawChips(){
+  const cont={};DATA.forEach(r=>r.ev.forEach(e=>cont[e.tipo]=(cont[e.tipo]||0)+1));
+  $("#chips").innerHTML=Object.keys(TIPOS).filter(k=>cont[k]).map(k=>
+    `<button class="chip" data-k="${k}" aria-pressed="${filtro.has(k)}">${TIPOS[k][0]} (${cont[k]})</button>`).join("");
+}
+function evHTML(e,r){
+  const [nm,cl]=TIPOS[e.tipo];
+  const extra=e.tipo==="limite"?` <span class="pill e">${esc(e.item)}${e.valor?" +"+brl(e.valor):""}</span>`:e.valor?` <span class="pill w">${brl(e.valor)}</span>`:"";
+  return `<div class="ev"><div class="d">${e.d?fd(e.d):"—"}</div><div class="t"><span class="pill ${cl}">${nm}</span>${extra}${e.verificar?' <span class="pill w">Verificar</span>':""}<br>${esc(e.texto)}</div></div>`;
+}
+function gantt(r){
+  if(!r.ci||!r.co)return"";
+  const tot=Math.max(1,(r.co-r.ci)/864e5);
+  const rows=r.ocup.filter(x=>x.ini&&x.fim&&!x.ausente).map(x=>{
+    const l=Math.max(0,(x.ini-r.ci)/864e5/tot*100),w=Math.max(2,Math.min(100-l,(x.fim-x.ini)/864e5/tot*100));
+    return `<div class="grow"><span title="${esc(x.nome)}">${esc(x.nome)}</span><div class="track"><div class="seg ${x.est?"x":""}" style="left:${l}%;width:${w}%" title="${fd(x.ini)} → ${fd(x.fim)}"></div></div></div>`;
+  }).join("");
+  return rows?`<div class="gantt">${rows}<div class="ax"><span>${fd(r.ci)}</span><span>${fd(r.co)}</span></div></div>`:"";
+}
+function gruposHTML(r){
+  const g=grupos(r);
+  return g.length?g.map(x=>`<div class="pair">${x.pessoas.map(esc).join(" + ")}<br><span class="meta">${fd(x.s)} → ${fd(x.f)} · ${x.pessoas.length>1?"juntos":"sozinho"}${x.excede?" · acima da capacidade ("+capac(r)+"), confira as datas":""}</span></div>`).join(""):'<div class="meta">Sem hóspedes com período definido.</div>';
+}
+function resCard(v){
+  const r=v.r,exc=r.ev.filter(e=>e.tipo==="limite").length,ab=!busca&&!filtro.size&&DATA.length>6?"":"open";
+  const lim=r.ev.filter(e=>e.tipo==="limite").reduce((a,e)=>a+(e.valor||0),0);
+  return `<details class="res" ${ab}>
+  <summary><span class="uh">${uhl(r)}</span><span class="meta">Reserva ${r.num} · ${fd(r.ci)} a ${fd(r.co)}/${r.co?r.co.getFullYear():""} · ${esc(r.cat)}</span>
+  <span class="pill ${r.hosp.length!==r.pax?"w":""}" title="Adultos + crianças na reserva: ${r.pax}">${r.hosp.length} de ${r.pax} hóspede(s) cadastrado(s)</span>${r.status?`<span class="pill ${/no-show/i.test(r.status)?"e":"b"}">${esc(r.status)}</span>`:""}${exc?`<span class="pill e">${exc} excesso(s) · ${brl(lim)}</span>`:""}<span class="pill b">${r.ev.length} ocorrência(s)</span></summary>
+  <div class="body">
+   <h3>Quem esteve na UH</h3>${gantt(r)}
+   ${r.ocup.length?"":'<div class="meta">Nenhum hóspede cadastrado nesta reserva na listagem.</div>'}<div class="tw" ${r.ocup.length?"":"hidden"}><table><tr><th>Pessoa</th><th>E-mail</th><th>CPF</th><th>Período</th><th>Situação</th></tr>
+   ${r.ocup.map(x=>{const h=r.hosp.find(h=>h.nome===x.nome)||{};return `<tr><td><b>${esc(x.nome)}</b></td><td>${esc(h.email||"—")}</td><td>${esc(h.cpf||"—")}</td><td>${x.ini&&x.fim?fd(x.ini)+" → "+fd(x.fim)+(x.est?" (estimado)":""):"—"}</td><td>${esc(x.nota)}</td></tr>`}).join("")}</table></div>
+   <h3>Quem ficou com quem</h3>${gruposHTML(r)}
+   <h3>Ocorrências</h3>${v.evs.length?v.evs.map(e=>evHTML(e,r)).join(""):'<div class="meta">Nenhuma ocorrência neste filtro.</div>'}
+   ${r.regras.length?`<details class="rules"><summary>Regras da empresa (${r.regras.length} linhas)</summary>${r.regras.map(x=>`<p>${esc(x)}</p>`).join("")}</details>`:""}
+  </div></details>`;
+}
+function draw(){
+  const vs=visiveis(),v=$("#view");
+  if(!vs.length){v.innerHTML='<div class="empty">Nada encontrado. Limpe a busca ou os filtros.</div>';return}
+  if(aba==="res")v.innerHTML=vs.map(resCard).join("");
+  if(aba==="tl"){
+    const all=vs.flatMap(x=>x.evs.map(e=>({e,r:x.r}))).sort((a,b)=>(a.e.d||0)-(b.e.d||0));
+    v.innerHTML=`<div class="card">${all.map(({e,r})=>`<div class="ev"><div class="d">${e.d?fd(e.d):"—"}</div><div class="t"><span class="pill">${uhl(r)}</span> <span class="pill ${TIPOS[e.tipo][1]}">${TIPOS[e.tipo][0]}</span>${e.valor?` <span class="pill w">${brl(e.valor)}</span>`:""}<br>${esc(e.texto)}</div></div>`).join("")||'<div class="empty">Sem ocorrências.</div>'}</div>`;
+  }
+  if(aba==="pe"){
+    v.innerHTML=`<div class="note">Cada UH comporta ${CFG.auto?"o nº de pax de cada reserva":CFG.n+" pessoa(s)"} ao mesmo tempo. Quando alguém sai, quem estava sem data de entrada assume a vaga e forma uma nova dupla. Datas estimadas pela lógica estão marcadas.</div>`+
+    vs.map(({r})=>`<div class="card" style="margin-bottom:10px"><b>${uhl(r)}</b> <span class="meta">Reserva ${r.num} · capacidade ${capac(r)}</span>${gruposHTML(r)}</div>`).join("");
+  }
+}
+
+/* ---------- eventos ---------- */
+$("#chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const k=b.dataset.k;filtro.has(k)?filtro.delete(k):filtro.add(k);drawChips();draw()});
+$("#q").addEventListener("input",e=>{busca=e.target.value;draw()});
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;aba=b.dataset.t;document.querySelectorAll(".tab").forEach(t=>t.setAttribute("aria-selected",t===b));draw()});
+function cfgAplicar(){
+  CFG.n=Math.max(1,Math.min(8,parseInt($("#cap").value)||2));CFG.auto=$("#auto").checked;
+  try{localStorage.setItem("lb_cfg",JSON.stringify(CFG))}catch(e){}
+  if(DATA.length){DATA.forEach(r=>r.ocup=ocupantes(r));draw()}
+}
+try{const c=JSON.parse(localStorage.getItem("lb_cfg"));if(c){$("#cap").value=c.n||2;$("#auto").checked=!!c.auto;CFG.n=c.n||2;CFG.auto=!!c.auto}}catch(e){}
+$("#cap").addEventListener("input",cfgAplicar);$("#auto").addEventListener("change",cfgAplicar);
+$("#prt").onclick=()=>window.print();
+function copiar(t,ok){
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()}).finally(()=>msg(ok));
+}
+$("#cpy").onclick=()=>{
+  const t=visiveis().map(({r,evs})=>["=== "+uhl(r)+" | Reserva "+r.num+" | "+fd(r.ci)+" a "+fd(r.co),"Pessoas:"].concat(r.ocup.map(x=>"  - "+x.nome+" ("+(x.ini&&x.fim?fd(x.ini)+"→"+fd(x.fim):"sem período")+") "+x.nota),["Quem ficou com quem:"],grupos(r).map(g=>"  - "+g.pessoas.join(" + ")+" ("+fd(g.s)+"→"+fd(g.f)+")"),["Ocorrências:"],evs.map(e=>"  - "+(e.d?fd(e.d):"--")+" ["+TIPOS[e.tipo][0]+"] "+e.texto),[""]).join("\n")).join("\n");
+  copiar(t,"Logbook copiado.");
+};
+$("#csv").onclick=()=>{
+  const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"';
+  const rows=[["Reserva","UH","Nome","Email","CPF","Entrada","Saída","Situação"].map(q).join(",")];
+  DATA.forEach(r=>r.ocup.forEach(x=>{const h=r.hosp.find(h=>h.nome===x.nome)||{};rows.push([r.num,r.uh,x.nome,h.email,h.cpf,x.ini?fd(x.ini):"",x.fim?fd(x.fim):"",x.nota].map(q).join(","))}));
+  copiar(rows.join("\n"),"CSV copiado. Cole em uma planilha.");
+};
+</script>
+</body>
+</html>
