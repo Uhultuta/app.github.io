@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Registro Fotográfico de Vistoria Suplementar</title>
+<style>
+  @page { size: A4; margin: 2cm; }
+  body {
+    font-family: "Times New Roman", Times, serif;
+    font-size: 12pt;
+    line-height: 1.5;
+    color: #000;
+    max-width: 19cm;
+    margin: 0 auto;
+    padding: 20px;
+    background: #f5f5f5;
+  }
+  .container { background: #fff; padding: 24px; border-radius: 8px; }
+  h1 { text-align: center; font-size: 14pt; text-transform: uppercase; margin-bottom: 24px; }
+  h2 { font-size: 12pt; text-transform: uppercase; margin-top: 20px; margin-bottom: 8px; }
+  p { text-align: justify; margin: 8px 0; }
+  label { display: block; font-weight: bold; margin-top: 12px; margin-bottom: 4px; }
+  input[type="text"], input[type="date"], textarea, select {
+    width: 100%; padding: 8px; font-family: inherit; font-size: 11pt;
+    border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box;
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .foto-item {
+    border: 1px solid #ddd; border-radius: 6px; padding: 12px; margin-bottom: 12px;
+    display: flex; gap: 12px; align-items: flex-start; background: #fafafa;
+  }
+  .foto-item img { max-width: 160px; max-height: 120px; border-radius: 4px; object-fit: cover; }
+  .foto-meta { flex: 1; }
+  .foto-meta label { margin-top: 4px; }
+  .foto-meta input, .foto-meta select { font-size: 10pt; padding: 6px; }
+  .btn {
+    font-size: 13px; padding: 10px 20px; cursor: pointer; border: none;
+    border-radius: 6px; color: #fff; background: #1a73e8; margin: 4px;
+  }
+  .btn:hover { background: #1558b0; }
+  .btn-remove { background: #d93025; }
+  .btn-remove:hover { background: #b3261e; }
+  .btn-add { background: #188038; }
+  .btn-add:hover { background: #136c2e; }
+  .no-print { margin-bottom: 20px; }
+  .hidden { display: none; }
+  .assinatura { margin-top: 50px; text-align: center; }
+  .assinatura p { text-align: center; margin: 4px 0; }
+  .linha { border-top: 1px solid #000; width: 60%; margin: 40px auto 4px auto; }
+  .foto-print {
+    page-break-inside: avoid; margin-bottom: 20px;
+    border-bottom: 1px dashed #999; padding-bottom: 12px;
+  }
+  .foto-print img { max-width: 100%; max-height: 12cm; display: block; margin: 8px auto; }
+  .foto-print .legenda { font-size: 11pt; }
+  @media print {
+    body { background: #fff; padding: 0; max-width: none; }
+    .container { padding: 0; border-radius: 0; }
+    .no-print { display: none; }
+    .foto-print { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="no-print">
+  <button class="btn" onclick="window.print()">Gerar PDF / Imprimir</button>
+  <button class="btn btn-add" onclick="document.getElementById('fileInput').click()">Adicionar Fotos</button>
+  <input type="file" id="fileInput" accept="image/*" multiple class="hidden" onchange="adicionarFotos(event)">
+</div>
+
+<h1>Anexo ao Contrato de Locação — Registro Fotográfico de Vistoria Suplementar</h1>
+
+<div class="no-print">
+  <label>Endereço do imóvel:</label>
+  <input type="text" id="endereco" value="Alameda São Boaventura, nº 1046, apto 301, ao lado do Clube Fonseca, Niterói/RJ">
+
+  <label>Data de assinatura do contrato:</label>
+  <input type="date" id="dataContrato" value="2026-12-22">
+
+  <label>Locadora:</label>
+  <input type="text" id="locadora" value="Carla Maria Ferreira de Moura Pinto">
+
+  <label>Locatário:</label>
+  <input type="text" id="locatario" value="Ullen Gabriel Luz Santos">
+</div>
+
+<div id="documento">
+  <p><strong>Local do imóvel:</strong> <span id="outEndereco"></span></p>
+  <p><strong>Data de assinatura do contrato:</strong> <span id="outData"></span></p>
+  <p><strong>Locadora:</strong> <span id="outLocadora"></span></p>
+  <p><strong>Locatário:</strong> <span id="outLocatario"></span></p>
+
+  <p>As partes confirmam que, após a assinatura do contrato, realizaram verificação suplementar do estado do imóvel e confirmam que o imóvel apresenta as seguintes avarias pré-existentes, conforme registros fotográficos abaixo:</p>
+
+  <h2>Registros Fotográficos</h2>
+  <div id="listaFotos"></div>
+  <p id="mensagemVazia" class="no-print" style="color:#777;">Nenhuma foto adicionada ainda. Clique em "Adicionar Fotos".</p>
+
+  <div class="assinatura">
+    <p>Niterói/RJ, ____ de ____________ de 2026.</p>
+    <div class="linha"></div>
+    <p><strong><span id="outLocadoraAssin"></span></strong></p>
+    <p>LOCADORA</p>
+    <div class="linha"></div>
+    <p><strong><span id="outLocatarioAssin"></span></strong></p>
+    <p>LOCATÁRIO</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+let fotos = []; // { id, dataUrl, nome, comodo, descricao, dataFoto }
+
+function adicionarFotos(event) {
+  const arquivos = Array.from(event.target.files);
+  arquivos.forEach(arquivo => {
+    const leitor = new FileReader();
+    leitor.onload = e => {
+      const id = 'foto_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+      fotos.push({
+        id,
+        dataUrl: e.target.result,
+        nome: arquivo.name,
+        comodo: '',
+        descricao: '',
+        dataFoto: new Date().toISOString().slice(0, 10)
+      });
+      renderizar();
+    };
+    leitor.readAsDataURL(arquivo);
+  });
+  event.target.value = '';
+}
+
+function renderizar() {
+  const lista = document.getElementById('listaFotos');
+  lista.innerHTML = '';
+  document.getElementById('mensagemVazia').style.display = fotos.length ? 'none' : 'block';
+
+  const comodos = ['Sala', 'Quarto', 'Cozinha', 'Banheiro', 'Área de serviço', 'Varanda', 'Corredor', 'Outro'];
+
+  fotos.forEach((foto, index) => {
+    const div = document.createElement('div');
+    div.className = 'foto-item no-print';
+    div.innerHTML = `
+      <img src="${foto.dataUrl}" alt="Foto ${index + 1}">
+      <div class="foto-meta">
+        <label>Cômodo / Localização:</label>
+        <select onchange="atualizarCampo('${foto.id}', 'comodo', this.value)">
+          <option value="">Selecione...</option>
+          ${comodos.map(c => `<option value="${c}" ${foto.comodo === c ? 'selected' : ''}>${c}</option>`).join('')}
+        </select>
+        <label>Descrição da avaria:</label>
+        <textarea onchange="atualizarCampo('${foto.id}', 'descricao', this.value)" placeholder="Ex.: risco na parede, azulejo trincado...">${foto.descricao}</textarea>
+        <label>Data da foto:</label>
+        <input type="date" value="${foto.dataFoto}" onchange="atualizarCampo('${foto.id}', 'dataFoto', this.value)">
+        <button class="btn btn-remove" onclick="removerFoto('${foto.id}')">Remover</button>
+      </div>
+    `;
+    lista.appendChild(div);
+  });
+
+  atualizarDocumento();
+}
+
+function atualizarCampo(id, campo, valor) {
+  const foto = fotos.find(f => f.id === id);
+  if (foto) {
+    foto[campo] = valor;
+    atualizarDocumento();
+  }
+}
+
+function removerFoto(id) {
+  fotos = fotos.filter(f => f.id !== id);
+  renderizar();
+}
+
+function atualizarDocumento() {
+  document.getElementById('outEndereco').textContent = document.getElementById('endereco').value;
+  document.getElementById('outData').textContent = document.getElementById('dataContrato').value;
+  document.getElementById('outLocadora').textContent = document.getElementById('locadora').value;
+  document.getElementById('outLocatario').textContent = document.getElementById('locatario').value;
+  document.getElementById('outLocadoraAssin').textContent = document.getElementById('locadora').value;
+  document.getElementById('outLocatarioAssin').textContent = document.getElementById('locatario').value;
+
+  const printArea = document.getElementById('listaFotos');
+  // Remove versões de impressão antigas
+  printArea.querySelectorAll('.foto-print').forEach(el => el.remove());
+
+  fotos.forEach((foto, index) => {
+    const div = document.createElement('div');
+    div.className = 'foto-print';
+    div.innerHTML = `
+      <p class="legenda"><strong>Foto ${index + 1}</strong> — ${foto.comodo || 'Local não informado'}</p>
+      <p class="legenda">${foto.descricao || 'Sem descrição'}</p>
+      <p class="legenda">Data da foto: ${foto.dataFoto || '—'}</p>
+      <img src="${foto.dataUrl}" alt="Foto ${index + 1}">
+    `;
+    printArea.appendChild(div);
+  });
+}
+
+// Atualiza o documento quando os campos do cabeçalho mudam
+['endereco', 'dataContrato', 'locadora', 'locatario'].forEach(id => {
+  document.getElementById(id).addEventListener('input', atualizarDocumento);
+});
+
+// Inicializa
+renderizar();
+</script>
+
+</body>
+</html>
